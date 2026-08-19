@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Office Express - ตู้แช่ออฟฟิศ</title>
+    <!-- Firebase SDKs (Compat Version) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: #0f172a; color: #f8fafc; margin: 0; padding: 15px; display: flex; justify-content: center; }
+        
+        .app-container {
+            width: 100%; max-width: 480px; background: #1e293b;
+            border-radius: 20px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); border: 1px solid #334155; position: relative;
+        }
+
+        .nav-tabs { display: flex; gap: 4px; margin-bottom: 20px; background: #0f172a; padding: 5px; border-radius: 12px; }
+        .tab-btn { flex: 1; padding: 10px 2px; border: none; background: none; color: #94a3b8; font-weight: bold; border-radius: 8px; cursor: pointer; font-size: 12px; text-align: center; }
+        .tab-btn.active { background: #3b82f6; color: #ffffff; box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4); }
+
+        .bank-header { text-align: center; margin-bottom: 15px; }
+        .bank-header h2 { margin: 0; font-size: 22px; color: #38bdf8; }
+        .bank-header p { margin: 3px 0 0; font-size: 12px; color: #94a3b8; }
+
+        .user-card { background: #334155; border-radius: 14px; padding: 15px; margin-bottom: 15px; border: 1px solid #475569; }
+        .user-card label { font-size: 13px; color: #cbd5e1; display: block; margin-bottom: 6px; font-weight: 500; }
+        select, input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #ffffff; font-size: 15px; }
+
+        .user-select-box { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+        .user-quick-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 100px; overflow-y: auto; padding: 5px 0; }
+        .user-chip { background: #0f172a; color: #38bdf8; border: 1px solid #38bdf8; padding: 6px 12px; border-radius: 20px; font-size: 13px; cursor: pointer; font-weight: 500; }
+        .user-chip.selected { background: #3b82f6; color: white; border-color: #3b82f6; font-weight: bold; }
+
+        .section-title { font-size: 14px; color: #cbd5e1; margin-bottom: 8px; font-weight: 500; }
+        .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; max-height: 240px; overflow-y: auto; padding-right: 2px; }
+        .product-item { background: #0f172a; border-radius: 12px; padding: 12px; text-align: center; cursor: pointer; border: 2px solid #334155; transition: 0.15s; position: relative; }
+        .product-item.selected { border-color: #38bdf8; background: #1e3a8a; box-shadow: 0 0 10px rgba(56, 189, 248, 0.3); }
+        .product-item.disabled { opacity: 0.4; cursor: not-allowed; }
+        .product-name { font-size: 15px; font-weight: bold; color: #f8fafc; }
+        .product-price { font-size: 17px; color: #4ade80; margin-top: 4px; font-weight: bold; }
+        .product-stock { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+        
+        .badge-low-stock { background: #ef4444; color: white; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 10px; position: absolute; top: 6px; right: 6px; }
+        .badge-overdue { background: #f97316; color: white; font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 10px; margin-left: 6px; }
+
+        .quantity-control { display: flex; align-items: center; justify-content: space-between; background: #0f172a; padding: 8px 12px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #475569; }
+        .qty-btn { width: 36px; height: 36px; background: #334155; color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; }
+        .qty-input { width: 60px; text-align: center; padding: 6px; font-weight: bold; font-size: 16px; border: none; background: transparent; color: #38bdf8; }
+
+        .btn-group { display: flex; gap: 10px; }
+        .btn-pay { flex: 1; padding: 16px; border-radius: 12px; border: none; color: white; font-size: 15px; font-weight: bold; cursor: pointer; }
+        .btn-pay:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-credit { background: #f97316; }
+        .btn-cash { background: #10b981; }
+
+        .admin-btn { position: absolute; top: 15px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; }
+
+        .admin-panel, .modal-panel { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; }
+        .admin-content, .modal-content { background: #1e293b; padding: 20px; border-radius: 16px; width: 360px; color: #fff; max-height: 90vh; overflow-y: auto; border: 1px solid #475569; text-align: center; }
+        .admin-section { background: #0f172a; padding: 12px; border-radius: 10px; margin-bottom: 12px; text-align: left; }
+        .admin-section h4 { margin: 0 0 8px 0; color: #38bdf8; font-size: 14px; }
+        .list-item { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 13px; gap: 6px; }
+        .list-item-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .btn-del { background: #ef4444; border: none; color: white; border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+        .btn-pin { background: #f97316; border: none; color: white; border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+
+        .debt-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .debt-table th, .debt-table td { padding: 10px; text-align: left; border-bottom: 1px solid #334155; font-size: 13px; }
+        .debt-table th { color: #94a3b8; font-weight: 500; }
+
+        .qr-card { background: #0f172a; padding: 15px; border-radius: 12px; border: 1px solid #334155; margin-top: 10px; }
+        .qr-container { background: white; padding: 12px; border-radius: 12px; display: inline-block; margin: 10px 0; }
+        .qr-container img { display: block; width: 180px; height: 180px; }
+
+        .hint-text { font-size: 11px; color: #64748b; margin-top: 6px; line-height: 1.5; }
+        .low-stock-line { font-size: 12px; color: #fca5a5; padding: 3px 0; }
+        .filter-row { display: flex; gap: 6px; margin-bottom: 10px; }
+        .filter-row input { font-size: 13px; padding: 8px; }
+        .btn-undo { background: transparent; border: 1px solid #64748b; color: #94a3b8; border-radius: 6px; padding: 2px 6px; font-size: 10px; cursor: pointer; margin-top: 3px; }
+        .btn-undo:hover { border-color: #ef4444; color: #ef4444; }
+        .reversed-tag { font-size: 10px; color: #64748b; font-style: italic; }
+        .month-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
+        .month-nav button { background: #334155; color: white; border: none; border-radius: 8px; width: 34px; height: 34px; font-size: 16px; cursor: pointer; }
+
+        @media print {
+            body { background: white !important; color: black !important; }
+            .app-container { box-shadow: none !important; border: none !important; max-width: 100% !important; background: white !important; }
+            .nav-tabs, .admin-btn, .btn-group, .quantity-control, #pageShop, #pageReport, #pagePayDebt, .print-hide { display: none !important; }
+            #pageHistory { display: block !important; color: black !important; }
+            .debt-table th, .debt-table td { border-bottom: 1px solid #ccc !important; color: black !important; }
+
+            body.print-monthly .app-container, body.print-monthly .admin-panel { display: none !important; }
+            body.print-monthly .modal-panel:not(#monthlyModal) { display: none !important; }
+            body.print-monthly #monthlyModal { display: flex !important; position: static !important; background: white !important; }
+            body.print-monthly #monthlyModal .modal-content { box-shadow: none !important; border: none !important; color: black !important; background: white !important; width: 100% !important; }
+            body.print-monthly .debt-table th, body.print-monthly .debt-table td { color: black !important; border-bottom: 1px solid #ccc !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <button class="admin-btn print-hide" onclick="requestAdminAccess()">⚙️</button>
+
+        <div class="bank-header">
+            <h2>OFFICE PAY</h2>
+            <p>ระบบตู้แช่ออฟฟิศ</p>
+            <p id="cloudStatus" style="font-size:11px; color:#f97316; margin-top:2px;">🔄 กำลังเชื่อมต่อคลาวด์...</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="tab-btn active" id="tab1" onclick="switchPage('shop')">🛒 ซื้อของ</button>
+            <button class="tab-btn" id="tab2" onclick="switchPage('report')">📋 ยอดหนี้</button>
+            <button class="tab-btn" id="tab3" onclick="switchPage('paydebt')">💳 จ่ายคืน</button>
+            <button class="tab-btn" id="tab4" onclick="switchPage('history')">📜 ประวัติ</button>
+        </div>
+
+        <!-- หน้า 1: ซื้อของ -->
+        <div id="pageShop">
+            <div class="user-card">
+                <label>1. เลือกชื่อพนักงาน (เลือกจากรายชื่อเท่านั้น)</label>
+                <div class="user-select-box">
+                    <input type="text" id="userSearchInput" placeholder="🔍 พิมพ์ค้นหาชื่อ..." oninput="filterUsers()">
+                    <div class="user-quick-list" id="userQuickList"></div>
+                </div>
+                <div class="hint-text">🔒 ไม่พบชื่อที่ต้องการ? ต้องให้ผู้ดูแลเพิ่มชื่อผ่านเมนู ⚙️ เท่านั้น เพื่อกันชื่อซ้ำ/สะกดผิด</div>
+
+                <div style="font-size: 14px; color: #f8fafc; margin-top: 10px;">
+                    ชื่อที่เลือก: <b id="selectedUserNameDisplay" style="color: #38bdf8;">-ยังไม่ได้เลือก-</b><br>
+                    ยอดติดหนี้สะสม: <span id="currentDebt" style="color: #ef4444; font-weight: bold; font-size: 16px;">0</span> บาท
+                </div>
+            </div>
+
+            <div class="section-title">2. เลือกสินค้าที่หยิบ</div>
+            <div class="product-grid" id="productGrid"></div>
+
+            <div class="quantity-control">
+                <span style="font-size: 13px; color: #cbd5e1;">ระบุจำนวนชิ้น:</span>
+                <div style="display: flex; align-items: center;">
+                    <button class="qty-btn" onclick="adjustQty(-1)">-</button>
+                    <input type="number" id="purchaseQty" class="qty-input" value="1" min="1" onchange="validateQty()">
+                    <button class="qty-btn" onclick="adjustQty(1)">+</button>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn-pay btn-credit" id="btnCredit" onclick="checkPurchase('credit')">📝 เซ็นไว้ก่อน</button>
+                <button class="btn-pay btn-cash" id="btnCash" onclick="checkPurchase('cash')">💵 สแกนจ่ายทันที</button>
+            </div>
+        </div>
+
+        <!-- หน้า 2: สรุปยอดหนี้รวม -->
+        <div id="pageReport" style="display: none;">
+            <div class="section-title">สรุปยอดหนี้ค้างชำระทั้งหมด</div>
+            <table class="debt-table">
+                <thead>
+                    <tr>
+                        <th>ชื่อพนักงาน</th>
+                        <th style="text-align: right;">ยอดค้าง (บาท)</th>
+                    </tr>
+                </thead>
+                <tbody id="debtReportBody"></tbody>
+            </table>
+            <div class="hint-text">🟠 ป้าย "ค้างนาน" = ติดหนี้ต่อเนื่องเกิน 1 เดือนโดยยังไม่จ่ายคืนเลย</div>
+        </div>
+
+        <!-- หน้า 3: เคลียร์หนี้ / จ่ายเงินคืน -->
+        <div id="pagePayDebt" style="display: none;">
+            <div class="user-card">
+                <label style="text-align: left;">เลือกชื่อพนักงานที่ต้องการเคลียร์หนี้</label>
+                <select id="payDebtUserSelect" onchange="updatePayDebtInfo()"></select>
+                
+                <div style="margin-top: 15px; padding: 12px; background: #0f172a; border-radius: 8px; text-align: center;">
+                    <div style="font-size: 13px; color: #94a3b8;">ยอดหนี้ค้างชำระทั้งหมด</div>
+                    <div id="payDebtTotal" style="font-size: 26px; font-weight: bold; color: #ef4444; margin: 3px 0;">0 บาท</div>
+                </div>
+
+                <div style="margin-top: 15px; text-align: left;">
+                    <label style="font-size: 13px; color: #cbd5e1;">ยอดเงินที่ต้องการชำระ (บาท):</label>
+                    <input type="number" id="payAmountInput" placeholder="ใส่จำนวนเงิน" oninput="updatePayDebtQR()" style="margin-top: 5px; text-align: center; font-size: 18px; font-weight: bold; color: #4ade80;">
+                </div>
+
+                <div id="payDebtQrArea" class="qr-card" style="text-align: center; display: none;">
+                    <div style="font-size: 13px; color: #38bdf8; font-weight: bold;">สแกนเพื่อเคลียร์หนี้ผ่าน PromptPay</div>
+                    <div class="qr-container">
+                        <img id="payDebtQrImage" src="" alt="PromptPay QR Code">
+                    </div>
+                    <div id="payDebtQrNote" style="font-size: 11px; color: #94a3b8;">สแกนเสร็จแล้วอย่าลืมกดปุ่มด้านล่าง</div>
+                </div>
+
+                <div style="margin-top: 15px;">
+                    <button onclick="clearSpecificUserDebt()" style="width: 100%; padding: 16px; background: #10b981; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer;">
+                        ✅ ยืนยันชำระเงินเรียบร้อย
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- หน้า 4: ประวัติการทำรายการ -->
+        <div id="pageHistory" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px;" class="print-hide">
+                <button onclick="requestClearHistory()" style="padding: 8px 10px; background: #ef4444; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 11px;">🗑️ ล้างประวัติ</button>
+                <button onclick="openMonthlyModal()" style="padding: 8px 10px; background: #8b5cf6; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 11px;">📊 สรุปรายเดือน</button>
+                <button onclick="window.print()" style="padding: 8px 10px; background: #38bdf8; color: #0f172a; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 11px;">🖨️ พิมพ์</button>
+            </div>
+
+            <div class="filter-row print-hide">
+                <input type="text" id="historyFilterName" placeholder="🔍 กรองตามชื่อ..." oninput="renderHistory()">
+                <input type="date" id="historyFilterDate" onchange="renderHistory()">
+            </div>
+            <button onclick="clearHistoryFilter()" class="print-hide hint-text" style="background:none;border:none;color:#38bdf8;cursor:pointer;padding:0 0 8px 0;text-align:left;width:auto;">✕ ล้างตัวกรอง</button>
+            
+            <div style="max-height: 350px; overflow-y: auto;">
+                <table class="debt-table">
+                    <thead>
+                        <tr>
+                            <th>เวลา</th>
+                            <th>รายการ</th>
+                            <th style="text-align: right;">จำนวนเงิน</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pop-up แสดง QR Code สำหรับสแกนซื้อสด -->
+    <div class="modal-panel" id="scanBuyModal">
+        <div class="modal-content">
+            <h3 style="margin-top:0; color:#38bdf8;">สแกนจ่ายเงินซื้อสินค้า</h3>
+            <div id="scanBuyDetails" style="font-size: 14px; color:#cbd5e1; margin-bottom:10px;"></div>
+            <div class="qr-container">
+                <img id="scanBuyQrImage" src="" alt="PromptPay QR Code">
+            </div>
+            <p style="font-size:12px; color:#94a3b8; margin-top:5px;">เมื่อโอนสำเร็จแล้ว ให้กดปุ่มยื่นยันด้านล่าง</p>
+            <button onclick="confirmCashPurchase()" style="width:100%; padding:14px; background:#10b981; color:white; border:none; border-radius:10px; font-size:15px; font-weight:bold; cursor:pointer; margin-bottom:8px;">✅ โอนเงินเรียบร้อยแล้ว</button>
+            <button onclick="closeScanBuyModal()" style="width:100%; padding:10px; background:#475569; color:white; border:none; border-radius:10px; font-size:13px; cursor:pointer;">ยกเลิก</button>
+        </div>
+    </div>
+
+    <!-- Pop-up ใส่ PIN (ใช้ร่วมกันสำหรับหลังบ้าน / ล้างประวัติ / ยกเลิกรายการ / ยืนยันตัวก่อนซื้อ) -->
+    <div class="modal-panel" id="pinModal">
+        <div class="modal-content" style="width: 300px;">
+            <h3 style="margin-top:0; color:#f97316;" id="pinModalTitle">🔒 ใส่รหัส PIN</h3>
+            <p id="pinModalDesc" style="font-size:12px; color:#94a3b8; margin-bottom:12px;"></p>
+            <input type="password" id="pinInput" inputmode="numeric" placeholder="••••" style="text-align:center; font-size:22px; letter-spacing:6px; margin-bottom:12px;">
+            <div id="pinError" style="color:#ef4444; font-size:12px; margin-bottom:8px; display:none;">รหัส PIN ไม่ถูกต้อง</div>
+            <button onclick="submitPin()" style="width:100%; padding:12px; background:#f97316; color:white; border:none; border-radius:10px; font-size:15px; font-weight:bold; cursor:pointer; margin-bottom:8px;">ยืนยัน</button>
+            <button onclick="closePinModal()" style="width:100%; padding:10px; background:#475569; color:white; border:none; border-radius:10px; font-size:13px; cursor:pointer;">ยกเลิก</button>
+        </div>
+    </div>
+
+    <!-- Pop-up สรุปยอดรายเดือน -->
+    <div class="modal-panel" id="monthlyModal">
+        <div class="modal-content" style="width: 380px;">
+            <h3 style="margin-top:0; color:#8b5cf6;">📊 สรุปยอดรายเดือน</h3>
+            <div class="month-nav print-hide">
+                <button onclick="shiftMonth(-1)">←</button>
+                <div id="monthlyLabel" style="font-weight:bold; font-size:15px; min-width:120px;">-</div>
+                <button onclick="shiftMonth(1)">→</button>
+            </div>
+            <table class="debt-table">
+                <thead>
+                    <tr>
+                        <th>ชื่อ</th>
+                        <th style="text-align:right;">ยอดซื้อ</th>
+                        <th style="text-align:right;">ยอดจ่ายคืน</th>
+                    </tr>
+                </thead>
+                <tbody id="monthlyTableBody"></tbody>
+            </table>
+            <div style="margin-top:14px; display:flex; gap:8px;" class="print-hide">
+                <button onclick="printMonthly()" style="flex:1; padding:12px; background:#38bdf8; color:#0f172a; border:none; border-radius:10px; font-weight:bold; cursor:pointer;">🖨️ พิมพ์</button>
+                <button onclick="closeMonthlyModal()" style="flex:1; padding:12px; background:#475569; color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer;">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าต่างตั้งค่าหลังบ้าน (⚙️) -->
+    <div class="admin-panel" id="adminPanel">
+        <div class="admin-content">
+            <h3 style="margin-top:0;">⚙️ จัดการระบบหลังบ้าน</h3>
+
+            <div class="admin-section" id="lowStockSection">
+                <h4>⚠️ สินค้าใกล้หมด / หมดสต็อก</h4>
+                <div id="lowStockSummary" style="font-size:12px; color:#94a3b8;">-</div>
+            </div>
+
+            <div class="admin-section">
+                <h4>🔒 เปลี่ยนรหัส PIN หลังบ้าน</h4>
+                <input type="password" id="newPinInput" inputmode="numeric" placeholder="ตั้งรหัส PIN ใหม่ (4-6 หลัก)" style="margin-bottom: 5px;">
+                <button onclick="changeAdminPin()" style="width:100%; padding:8px; background:#f97316; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">บันทึกรหัส PIN ใหม่</button>
+            </div>
+            
+            <div class="admin-section">
+                <h4>1. ตั้งค่า PromptPay (สำหรับสร้าง QR)</h4>
+                <input type="text" id="promptpayNo" placeholder="เบอร์โทร / เลขบัตรประชาชน" style="margin-bottom: 5px;">
+                <button onclick="savePromptPay()" style="width:100%; padding:8px; background:#00d2ff; color:black; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">บันทึก PromptPay</button>
+            </div>
+
+            <div class="admin-section">
+                <h4>2. เพิ่มรายชื่อพนักงาน</h4>
+                <input type="text" id="newUserName" placeholder="ชื่อพนักงาน" style="margin-bottom: 6px;">
+                <input type="text" id="newUserPin" inputmode="numeric" placeholder="PIN ส่วนตัว 4 หลัก (ไม่บังคับ)" style="margin-bottom: 6px;">
+                <button onclick="addUser()" style="width:100%; padding:8px; background:#3b82f6; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">+ เพิ่มชื่อ</button>
+                <div class="hint-text">ถ้าตั้ง PIN ให้คนนี้ ตอนซื้อของเขาต้องใส่ PIN ตัวเองยืนยันก่อนทุกครั้ง กันคนอื่นกดแทน</div>
+                <div id="userList" style="margin-top: 8px;"></div>
+            </div>
+
+            <div class="admin-section">
+                <h4>3. เพิ่มสินค้าใหม่</h4>
+                <input type="text" id="newProdName" placeholder="ชื่อสินค้า" style="margin-bottom: 5px;">
+                <input type="number" id="newProdPrice" placeholder="ราคา (บาท)" style="margin-bottom: 5px;">
+                <input type="number" id="newProdStock" placeholder="จำนวนเริ่มต้น" style="margin-bottom: 5px;">
+                <button onclick="addProduct()" style="width:100%; padding:8px; background:#10b981; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">+ เพิ่มสินค้า</button>
+                <div id="productList" style="margin-top: 8px;"></div>
+            </div>
+
+            <div class="admin-section">
+                <h4>4. เติมสต็อกสินค้า</h4>
+                <select id="restockProductSelect" style="margin-bottom: 5px;"></select>
+                <input type="number" id="restockQty" placeholder="จำนวนที่เติม" style="margin-bottom: 5px;">
+                <button onclick="restock()" style="width:100%; padding:8px; background:#f97316; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">เติมสต็อก</button>
+            </div>
+
+            <div class="admin-section">
+                <h4>5. จัดการประวัติการทำรายการ</h4>
+                <button onclick="requestClearHistory()" style="width:100%; padding:8px; background:#ef4444; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">🗑️ ล้างประวัติทั้งหมด</button>
+            </div>
+
+            <div class="admin-section">
+                <h4>6. สำรองข้อมูล (Backup / Restore)</h4>
+                <button onclick="exportData()" style="width:100%; padding:8px; background:#8b5cf6; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; margin-bottom:5px;">💾 Export ข้อมูลเก็บไว้</button>
+                <input type="file" id="importFile" onchange="importData(event)" style="display:none;">
+                <button onclick="document.getElementById('importFile').click()" style="width:100%; padding:8px; background:#64748b; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">📥 Import ข้อมูลกลับมา</button>
+            </div>
+
+            <button onclick="toggleAdmin(false)" style="width:100%; padding:10px; background:#475569; color:white; border:none; border-radius:6px; margin-top:5px; cursor:pointer;">ปิดหน้าต่างหลังบ้าน</button>
+        </div>
+    </div>
+
+    <script>
+        let users = JSON.parse(localStorage.getItem('office_users')) || ["สมชาย", "สมหญิง", "อลิซ"];
+        let products = JSON.parse(localStorage.getItem('office_products')) || [];
+        let debts = JSON.parse(localStorage.getItem('office_debts')) || {};
+        let historyLogs = JSON.parse(localStorage.getItem('office_history')) || [];
+        let promptpay = localStorage.getItem('office_promptpay') || "";
+        let adminPin = localStorage.getItem('office_admin_pin') || "1234"; // แนะนำให้เปลี่ยนทันทีตอนใช้งานครั้งแรก
+        let userPins = JSON.parse(localStorage.getItem('office_user_pins')) || {};       // { ชื่อ: pin } - PIN ส่วนตัวต่อคน (ไม่บังคับ)
+        let debtSince = JSON.parse(localStorage.getItem('office_debt_since')) || {};      // { ชื่อ: isoDate } - วันที่เริ่มติดหนี้ต่อเนื่อง
+        
+        let selectedUser = "";
+        let selectedProductIndex = null;
+        let currentCashTx = null;
+        let pinPendingAction = null;   // 'admin' | 'clearHistory' | 'undo' | 'purchase'
+        let pendingTxType = null;      // 'credit' | 'cash' (สำหรับ action = 'purchase')
+        let pendingUndoIndex = null;   // index ของ historyLogs (สำหรับ action = 'undo')
+        let monthlyCursor = new Date(); // เดือนที่กำลังดูอยู่ในสรุปรายเดือน
+
+        // แสดงข้อมูลจาก localStorage ให้ทันทีก่อน ไม่ต้องรอ Firebase
+        // (จุดบกพร่องเดิม: ถ้า Firebase โหลด/เชื่อมต่อไม่สำเร็จ โค้ดจะ throw error กลางสคริปต์
+        //  ทำให้ renderAll() ที่ท้ายไฟล์ไม่เคยถูกเรียก และปุ่มต่างๆ ดูเหมือนใช้ไม่ได้ทั้งหมด
+        //  จึงย้ายมาเรียกตรงนี้ก่อน เพื่อให้แอปใช้งานได้เสมอแม้คลาวด์จะมีปัญหา)
+        renderAll();
+
+        // ===== Firebase Cloud Sync =====
+        // จุดบกพร่องเดิม: ประกาศ syncToCloud() ไว้ แต่ไม่เคยมีการเรียกใช้เลยสักที่
+        // ผลคือทุกการกระทำ (ซื้อของ/เพิ่มชื่อ/จ่ายหนี้) บันทึกลง localStorage เครื่องเดียวเท่านั้น
+        // ไม่เคยถูกส่งขึ้นคลาวด์ เครื่อง/มือถือเครื่องอื่นเลยไม่เห็นข้อมูลเลย
+        const firebaseConfig = {
+            apiKey: "AIzaSyB96p4KvyATEY8YRAIUHMTnMgX5W-Xa6Lc",
+            authDomain: "office-pay-db.firebaseapp.com",
+            databaseURL: "https://office-pay-db-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "office-pay-db",
+            storageBucket: "office-pay-db.firebasestorage.app",
+            messagingSenderId: "915045595773",
+            appId: "1:915045595773:web:13f7368a4539be65d78f14",
+            measurementId: "G-SLGE9QK1HR"
+        };
+
+        let db = null; // เป็น null จนกว่าจะเชื่อมต่อคลาวด์สำเร็จ
+        let receivingFromCloud = false; // กันไม่ให้ข้อมูลที่เพิ่งรับมาจากคลาวด์ถูกส่งกลับขึ้นไปซ้ำเป็นลูป
+
+        function setCloudStatus(text, color) {
+            let el = document.getElementById("cloudStatus");
+            if (el) { el.innerText = text; el.style.color = color; }
+        }
+
+        // ===== แปลงคีย์ให้ปลอดภัยสำหรับ Firebase =====
+        // จุดบกพร่องเดิม (ที่ 3): debts/userPins/debtSince ใช้ "ชื่อพนักงาน" เป็นคีย์ของ object โดยตรง
+        // แต่ Firebase ห้ามคีย์มีอักขระ . # $ / [ ] เด็ดขาด (เช่นชื่อ "ร.อ.สมชาย" มีจุด) ทำให้ set() พังทั้งก้อน
+        // จึงต้องเข้ารหัสอักขระต้องห้ามเฉพาะตอนส่งขึ้นคลาวด์ แล้วถอดรหัสกลับตอนรับมา
+        // ชื่อที่ใช้แสดงผลบนหน้าจอ/localStorage ไม่ถูกกระทบเลย เพราะแปลงเฉพาะตอนเข้า-ออกคลาวด์เท่านั้น
+        function encodeFbKey(str) {
+            return String(str).replace(/[.#$\/\[\]]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+        }
+        function decodeFbKey(str) {
+            return String(str).replace(/%([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+        }
+        function encodeKeysObj(obj) {
+            let out = {};
+            Object.keys(obj || {}).forEach(k => out[encodeFbKey(k)] = obj[k]);
+            return out;
+        }
+        function decodeKeysObj(obj) {
+            let out = {};
+            Object.keys(obj || {}).forEach(k => out[decodeFbKey(k)] = obj[k]);
+            return out;
+        }
+        // ===== จบส่วนแปลงคีย์ =====
+
+        // ส่งข้อมูลปัจจุบันทั้งหมดขึ้นคลาวด์ (เรียกจาก saveData() ทุกครั้งที่มีการเปลี่ยนแปลง)
+        // จุดบกพร่องเดิม (ที่ 2): ฟังก์ชันนี้ถูกเรียกจาก saveData() ทุกครั้งไม่ว่า Firebase จะเชื่อมต่อได้หรือไม่
+        // ถ้า db ยังเป็น null (โหลด SDK ไม่สำเร็จ/เน็ตหลุด) การเรียก db.ref(...) จะ throw error ทันที
+        // ทำให้ saveData() หยุดทำงานกลางคัน และ renderAll() ที่ตามมาหลังจากนั้นไม่ถูกเรียก
+        // ผลคือกดปุ่มอะไรก็ตามที่จบด้วย saveData() แล้วดู "เหมือนใช้ไม่ได้" ทั้งที่จริงๆ error มาจากคลาวด์
+        function syncToCloud() {
+            if (!db || receivingFromCloud) return; // ไม่มีคลาวด์ หรือเพิ่งรับข้อมูลนี้มาจากคลาวด์เอง -> ข้ามไปเงียบๆ
+            try {
+                const payload = {
+                    users, products, historyLogs, promptpay,
+                    debts: encodeKeysObj(debts),
+                    userPins: encodeKeysObj(userPins),
+                    debtSince: encodeKeysObj(debtSince)
+                };
+                db.ref("officePayData").set(payload)
+                    .then(() => setCloudStatus("🟢 ซิงก์กับคลาวด์แล้ว", "#4ade80"))
+                    .catch(err => setCloudStatus("🔴 ซิงก์ไม่สำเร็จ: " + err.message, "#ef4444"));
+            } catch (err) {
+                setCloudStatus("🔴 ซิงก์ไม่สำเร็จ: " + err.message, "#ef4444");
+            }
+        }
+
+        try {
+            if (typeof firebase === "undefined") {
+                throw new Error("โหลด Firebase SDK ไม่สำเร็จ (เช็คอินเทอร์เน็ต/การเชื่อมต่อ)");
+            }
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+
+            // รับข้อมูลจากคลาวด์แบบเรียลไทม์ (ทุกเครื่องที่เปิดหน้านี้จะเห็นข้อมูลตรงกันอัตโนมัติ)
+            db.ref("officePayData").on("value", (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    receivingFromCloud = true;
+                    users = data.users || users;
+                    products = data.products || products;
+                    debts = data.debts ? decodeKeysObj(data.debts) : debts;
+                    historyLogs = data.historyLogs || historyLogs;
+                    promptpay = data.promptpay || promptpay;
+                    userPins = data.userPins ? decodeKeysObj(data.userPins) : userPins;
+                    debtSince = data.debtSince ? decodeKeysObj(data.debtSince) : debtSince; // แก้จาก debtsSince (พิมพ์ผิด) ที่ทำให้ค่านี้ไม่เคยถูกอัปเดตจากคลาวด์
+                    localStorage.setItem('office_users', JSON.stringify(users));
+                    localStorage.setItem('office_products', JSON.stringify(products));
+                    localStorage.setItem('office_debts', JSON.stringify(debts));
+                    localStorage.setItem('office_history', JSON.stringify(historyLogs));
+                    localStorage.setItem('office_promptpay', promptpay);
+                    localStorage.setItem('office_user_pins', JSON.stringify(userPins));
+                    localStorage.setItem('office_debt_since', JSON.stringify(debtSince));
+                    renderAll();
+                    if (document.getElementById('pageHistory').style.display !== 'none') renderHistory();
+                    if (document.getElementById('pageReport').style.display !== 'none') renderReport();
+                    receivingFromCloud = false;
+                    setCloudStatus("🟢 ซิงก์กับคลาวด์แล้ว", "#4ade80");
+                } else {
+                    // ยังไม่มีข้อมูลบนคลาวด์เลย (เปิดใช้ครั้งแรก) -> ส่งข้อมูลเครื่องนี้ขึ้นไปตั้งต้น
+                    setCloudStatus("☁️ ยังไม่มีข้อมูลบนคลาวด์ กำลังอัปโหลดค่าเริ่มต้น...", "#f97316");
+                    syncToCloud();
+                }
+            }, (err) => {
+                db = null; // ตัดกลับไปโหมด local-only เพื่อไม่ให้ syncToCloud() พัง
+                setCloudStatus("🔴 เชื่อมต่อคลาวด์ไม่ได้ (เช็คอินเทอร์เน็ต): " + err.message, "#ef4444");
+            });
+        } catch (err) {
+            // เชื่อมต่อคลาวด์ไม่สำเร็จ -> ทำงานแบบ local-only บนเครื่องนี้ต่อไปได้ปกติ ไม่ล่มทั้งแอป
+            db = null;
+            setCloudStatus("🔴 ใช้งานคลาวด์ไม่ได้ (บันทึกลงเครื่องนี้เท่านั้น): " + err.message, "#ef4444");
+        }
+        // ===== จบ Firebase Cloud Sync =====
+
+        function saveData() {
+            localStorage.setItem('office_users', JSON.stringify(users));
+            localStorage.setItem('office_products', JSON.stringify(products));
+            localStorage.setItem('office_debts', JSON.stringify(debts));
+            localStorage.setItem('office_history', JSON.stringify(historyLogs));
+            localStorage.setItem('office_promptpay', promptpay);
+            localStorage.setItem('office_admin_pin', adminPin);
+            localStorage.setItem('office_user_pins', JSON.stringify(userPins));
+            localStorage.setItem('office_debt_since', JSON.stringify(debtSince));
+            syncToCloud(); // ★ จุดที่ขาดไปก่อนหน้านี้ — ถ้าไม่มีบรรทัดนี้ ข้อมูลจะไม่มีวันขึ้นคลาวด์เลย
+        }
+
+        // อัปเดตวันที่เริ่มติดหนี้: ถ้าเพิ่งเริ่มติดหนี้ (จาก 0 เป็นมากกว่า 0) ให้บันทึกวันที่, ถ้าจ่ายหมดแล้วให้ลบทิ้ง
+        function touchDebtSince(user) {
+            let amt = debts[user] || 0;
+            if (amt > 0) {
+                if (!debtSince[user]) debtSince[user] = new Date().toISOString();
+            } else {
+                delete debtSince[user];
+            }
+        }
+
+        function switchPage(page) {
+            document.getElementById('pageShop').style.display = 'none';
+            document.getElementById('pageReport').style.display = 'none';
+            document.getElementById('pagePayDebt').style.display = 'none';
+            document.getElementById('pageHistory').style.display = 'none';
+            
+            for(let i=1; i<=4; i++) document.getElementById(`tab${i}`).classList.remove('active');
+
+            if (page === 'shop') {
+                document.getElementById('pageShop').style.display = 'block';
+                document.getElementById('tab1').classList.add('active');
+            } else if (page === 'report') {
+                document.getElementById('pageReport').style.display = 'block';
+                document.getElementById('tab2').classList.add('active');
+                renderReport();
+            } else if (page === 'paydebt') {
+                document.getElementById('pagePayDebt').style.display = 'block';
+                document.getElementById('tab3').classList.add('active');
+                updatePayDebtInfo();
+            } else if (page === 'history') {
+                document.getElementById('pageHistory').style.display = 'block';
+                document.getElementById('tab4').classList.add('active');
+                renderHistory();
+            }
+        }
+
+        function adjustQty(amount) {
+            let qtyInput = document.getElementById("purchaseQty");
+            let current = parseInt(qtyInput.value) || 1;
+            let newValue = current + amount;
+            if (newValue >= 1) qtyInput.value = newValue;
+        }
+
+        function validateQty() {
+            let qtyInput = document.getElementById("purchaseQty");
+            if (parseInt(qtyInput.value) < 1 || !qtyInput.value) qtyInput.value = 1;
+        }
+
+        function selectUser(name) {
+            selectedUser = name;
+            document.getElementById("selectedUserNameDisplay").innerText = name;
+            document.getElementById("currentDebt").innerText = debts[name] || 0;
+            document.getElementById("userSearchInput").value = "";
+            filterUsers();
+        }
+
+        function filterUsers() {
+            let searchText = document.getElementById("userSearchInput").value.toLowerCase();
+            let filtered = users.filter(u => u.toLowerCase().includes(searchText));
+            let html = "";
+            
+            filtered.forEach(u => {
+                let isSel = u === selectedUser ? "selected" : "";
+                html += `<div class="user-chip ${isSel}" onclick="selectUser('${u}')">${u}</div>`;
+            });
+
+            if (filtered.length === 0) {
+                html = `<div style="font-size:12px; color:#ef4444; padding: 4px;">ไม่พบชื่อนี้ในระบบ กรุณาแจ้งผู้ดูแลให้เพิ่มชื่อผ่านเมนู ⚙️</div>`;
+            }
+
+            document.getElementById("userQuickList").innerHTML = html;
+        }
+
+        function renderAll() {
+            if (!selectedUser && users.length > 0) selectedUser = users[0];
+            if (selectedUser && !users.includes(selectedUser)) selectedUser = users.length > 0 ? users[0] : "";
+
+            if (selectedUser) {
+                document.getElementById("selectedUserNameDisplay").innerText = selectedUser;
+                document.getElementById("currentDebt").innerText = debts[selectedUser] || 0;
+            } else {
+                document.getElementById("selectedUserNameDisplay").innerText = "-ยังไม่ได้เลือก-";
+                document.getElementById("currentDebt").innerText = 0;
+            }
+
+            filterUsers();
+
+            let userOpt = "";
+            let userListHTML = "";
+
+            users.forEach((u, idx) => {
+                userOpt += `<option value="${u}">${u}</option>`;
+                let pinTag = userPins[u] ? `<span class="reversed-tag">🔑 มี PIN</span>` : "";
+                userListHTML += `<div class="list-item"><span>${u} ${pinTag}</span>
+                    <div class="list-item-actions">
+                        <button class="btn-pin" onclick="setUserPin('${u}')">PIN</button>
+                        <button class="btn-del" onclick="deleteUser(${idx})">ลบ</button>
+                    </div></div>`;
+            });
+
+            document.getElementById("payDebtUserSelect").innerHTML = userOpt || `<option value="">-- ยังไม่มีชื่อ --</option>`;
+            document.getElementById("userList").innerHTML = userListHTML;
+
+            let gridHTML = "";
+            let restockOpt = "";
+            let productListHTML = "";
+            let lowStockLines = "";
+
+            if (products.length === 0) {
+                gridHTML = `<p style="color:#94a3b8; text-align:center; grid-column: 1/3; padding: 20px 0;">ยังไม่มีสินค้าในตู้<br>กดปุ่ม ⚙️ มุมขวาบนเพื่อเพิ่มสินค้า</p>`;
+            } else {
+                products.forEach((p, idx) => {
+                    let isSelected = selectedProductIndex === idx ? "selected" : "";
+                    let isOut = p.stock <= 0;
+                    let lowStockBadge = (p.stock > 0 && p.stock <= 2) ? `<span class="badge-low-stock">เหลือ ${p.stock}</span>` : (isOut ? `<span class="badge-low-stock">หมด</span>` : "");
+                    
+                    gridHTML += `
+                        <div class="product-item ${isSelected} ${isOut ? 'disabled' : ''}" onclick="${isOut ? '' : `selectedProductIndex=${idx}; renderAll();`}">
+                            ${lowStockBadge}
+                            <div class="product-name">${p.name}</div>
+                            <div class="product-price">฿${p.price}</div>
+                            <div class="product-stock">เหลือ ${p.stock} ชิ้น</div>
+                        </div>
+                    `;
+                    restockOpt += `<option value="${idx}">${p.name} (มีอยู่ ${p.stock})</option>`;
+                    productListHTML += `<div class="list-item"><span>${p.name} (฿${p.price})</span><button class="btn-del" onclick="deleteProduct(${idx})">ลบ</button></div>`;
+
+                    if (p.stock <= 2) {
+                        lowStockLines += `<div class="low-stock-line">${isOut ? '⛔' : '⚠️'} ${p.name} — เหลือ ${p.stock} ชิ้น</div>`;
+                    }
+                });
+            }
+
+            document.getElementById("productGrid").innerHTML = gridHTML;
+            document.getElementById("restockProductSelect").innerHTML = restockOpt;
+            document.getElementById("productList").innerHTML = productListHTML;
+            document.getElementById("promptpayNo").value = promptpay;
+            document.getElementById("lowStockSummary").innerHTML = lowStockLines || "ไม่มีสินค้าใกล้หมด ✅";
+            
+            updatePayDebtInfo();
+        }
+
+        function renderReport() {
+            let html = "";
+            let totalAll = 0;
+            let now = new Date();
+            users.forEach(u => {
+                let amt = debts[u] || 0;
+                totalAll += amt;
+                let overdueBadge = "";
+                if (amt > 0 && debtSince[u]) {
+                    let days = Math.floor((now - new Date(debtSince[u])) / 86400000);
+                    if (days >= 30) overdueBadge = `<span class="badge-overdue">ค้างนาน ${days} วัน</span>`;
+                }
+                html += `<tr><td>${u}${overdueBadge}</td><td style="text-align: right; font-weight: bold; color: ${amt > 0 ? '#ef4444' : '#4ade80'}">${amt}</td></tr>`;
+            });
+            html += `<tr style="background: #0f172a; font-weight: bold;"><td>รวมทั้งหมด</td><td style="text-align: right; color: #38bdf8;">${totalAll}</td></tr>`;
+            document.getElementById("debtReportBody").innerHTML = html || "<tr><td colspan='2' style='text-align:center;'>ยังไม่มีข้อมูลรายชื่อ</td></tr>";
+        }
+
+        function clearHistoryFilter() {
+            document.getElementById("historyFilterName").value = "";
+            document.getElementById("historyFilterDate").value = "";
+            renderHistory();
+        }
+
+        function renderHistory() {
+            let nameFilter = (document.getElementById("historyFilterName").value || "").toLowerCase();
+            let dateFilter = document.getElementById("historyFilterDate").value; // YYYY-MM-DD
+
+            let html = "";
+            // เก็บ index เดิมไว้คู่กับ log เพื่อให้ปุ่มยกเลิกอ้างอิง historyLogs ตัวจริงได้ถูกต้อง
+            let indexed = historyLogs.map((log, idx) => ({ log, idx }));
+
+            let filtered = indexed.filter(({log}) => {
+                if (nameFilter && !log.user.toLowerCase().includes(nameFilter)) return false;
+                if (dateFilter && log.iso) {
+                    let logDate = log.iso.slice(0, 10);
+                    if (logDate !== dateFilter) return false;
+                }
+                return true;
+            });
+
+            filtered.slice().reverse().forEach(({log, idx}) => {
+                let color = log.type === 'clear' ? '#4ade80' : (log.type === 'credit' ? '#ef4444' : (log.type === 'undo' ? '#94a3b8' : '#38bdf8'));
+                let canUndo = !log.reversed && log.type !== 'undo';
+                let undoBtn = canUndo ? `<button class="btn-undo print-hide" onclick="requestUndo(${idx})">↩️ ยกเลิก</button>` : (log.reversed ? `<span class="reversed-tag">ยกเลิกแล้ว</span>` : "");
+                html += `
+                    <tr>
+                        <td style="color:#94a3b8; font-size:11px;">${log.time}</td>
+                        <td><b>${log.user}</b><br><span style="font-size:11px; color:#cbd5e1;">${log.detail}</span><br>${undoBtn}</td>
+                        <td style="text-align: right; font-weight: bold; color: ${color}">${log.amount}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById("historyTableBody").innerHTML = html || "<tr><td colspan='3' style='text-align:center; color:#94a3b8;'>ไม่พบรายการที่ตรงกับตัวกรอง</td></tr>";
+        }
+
+        function addLog(user, detail, amountDisplay, type, debtDelta, stockDelta, prodName) {
+            let now = new Date();
+            let timeStr = `${now.getDate()}/${now.getMonth()+1} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            historyLogs.push({
+                time: timeStr,
+                iso: now.toISOString(),
+                user, detail, amount: amountDisplay, type,
+                debtDelta: debtDelta || 0,
+                stockDelta: stockDelta || 0,
+                prodName: prodName || null,
+                reversed: false
+            });
+            saveData();
+        }
+
+        // ===== ระบบ PIN (ใช้ร่วมกันสำหรับหลายการกระทำ) =====
+        function requestAdminAccess() {
+            pinPendingAction = 'admin';
+            openPinModal("🔒 ใส่รหัส PIN หลังบ้าน", "กรุณาใส่รหัส PIN ผู้ดูแลเพื่อเข้าจัดการระบบ");
+        }
+
+        function requestClearHistory() {
+            pinPendingAction = 'clearHistory';
+            openPinModal("🔒 ยืนยันก่อนล้างประวัติ", "การล้างประวัติไม่สามารถกู้คืนได้ กรุณาใส่รหัส PIN ผู้ดูแล");
+        }
+
+        function requestUndo(logIndex) {
+            pinPendingAction = 'undo';
+            pendingUndoIndex = logIndex;
+            openPinModal("🔒 ยืนยันก่อนยกเลิกรายการ", "ระบบจะคืนสต็อกและปรับยอดหนี้ให้อัตโนมัติ กรุณาใส่รหัส PIN ผู้ดูแล");
+        }
+
+        function openPinModal(title, desc) {
+            document.getElementById("pinModalTitle").innerText = title;
+            document.getElementById("pinModalDesc").innerText = desc;
+            document.getElementById("pinInput").value = "";
+            document.getElementById("pinError").style.display = "none";
+            document.getElementById("pinModal").style.display = "flex";
+            setTimeout(() => document.getElementById("pinInput").focus(), 100);
+        }
+
+        function closePinModal() {
+            document.getElementById("pinModal").style.display = "none";
+            // ถ้าปิดกลางคันตอนกำลังจะซื้อของ ให้คืนสถานะปุ่มซื้อกลับมากดได้ (กันปุ่มค้าง)
+            if (pinPendingAction === 'purchase') setBuyButtonsDisabled(false);
+            pinPendingAction = null;
+            pendingUndoIndex = null;
+            pendingTxType = null;
+        }
+
+        function submitPin() {
+            let entered = document.getElementById("pinInput").value.trim();
+            let expected = pinPendingAction === 'purchase' ? (userPins[selectedUser] || "") : adminPin;
+
+            if (entered !== expected) {
+                document.getElementById("pinError").style.display = "block";
+                document.getElementById("pinInput").value = "";
+                return;
+            }
+            let action = pinPendingAction;
+            let txType = pendingTxType;
+            let undoIdx = pendingUndoIndex;
+            document.getElementById("pinModal").style.display = "none";
+            pinPendingAction = null; pendingUndoIndex = null; pendingTxType = null;
+
+            if (action === 'admin') toggleAdmin(true);
+            else if (action === 'clearHistory') doClearHistory();
+            else if (action === 'undo') doUndo(undoIdx);
+            else if (action === 'purchase') doTransaction(txType);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById("pinInput").addEventListener('keyup', function(e) {
+                if (e.key === "Enter") submitPin();
+            });
+        });
+
+        function changeAdminPin() {
+            let newPin = document.getElementById("newPinInput").value.trim();
+            if (!newPin || newPin.length < 4 || newPin.length > 6 || !/^\d+$/.test(newPin)) {
+                alert("กรุณาตั้งรหัส PIN เป็นตัวเลข 4-6 หลักครับ");
+                return;
+            }
+            adminPin = newPin;
+            saveData();
+            document.getElementById("newPinInput").value = "";
+            alert("เปลี่ยนรหัส PIN เรียบร้อยแล้ว! กรุณาจำรหัสใหม่ไว้ให้ดี");
+        }
+
+        function setUserPin(user) {
+            let current = userPins[user] ? "มีการตั้ง PIN ไว้แล้ว (พิมพ์ใหม่เพื่อเปลี่ยน หรือเว้นว่างแล้วกด OK เพื่อลบ)" : "ยังไม่ได้ตั้ง PIN";
+            let entered = prompt(`ตั้ง/แก้ไข PIN ส่วนตัวของ ${user}\n(${current})\nใส่ตัวเลข 4 หลัก หรือเว้นว่างเพื่อลบ:`, "");
+            if (entered === null) return; // กดยกเลิก
+            entered = entered.trim();
+            if (entered === "") {
+                delete userPins[user];
+                saveData();
+                alert(`ลบ PIN ของ ${user} แล้ว (ตอนนี้ใครก็เลือกชื่อนี้แล้วซื้อของแทนได้ ไม่ต้องยืนยัน PIN)`);
+            } else if (!/^\d{4}$/.test(entered)) {
+                alert("PIN ต้องเป็นตัวเลข 4 หลักเท่านั้นครับ");
+                return;
+            } else {
+                userPins[user] = entered;
+                saveData();
+                alert(`ตั้ง PIN ให้ ${user} เรียบร้อย! ต่อไปตอนซื้อของต้องใส่ PIN นี้ยืนยันก่อนทุกครั้ง`);
+            }
+            renderAll();
+        }
+
+        function doClearHistory() {
+            historyLogs = [];
+            saveData();
+            renderHistory();
+            alert("ล้างประวัติการทำรายการเรียบร้อยแล้ว!");
+        }
+
+        function doUndo(idx) {
+            let log = historyLogs[idx];
+            if (!log || log.reversed) return;
+
+            debts[log.user] = (debts[log.user] || 0) - log.debtDelta;
+            if (debts[log.user] < 0) debts[log.user] = 0;
+
+            if (log.prodName) {
+                let prod = products.find(p => p.name === log.prodName);
+                if (prod) {
+                    prod.stock -= log.stockDelta;
+                    if (prod.stock < 0) prod.stock = 0;
+                } else {
+                    alert(`หมายเหตุ: สินค้า "${log.prodName}" ถูกลบออกจากระบบไปแล้ว จึงคืนสต็อกให้ไม่ได้ (ปรับเฉพาะยอดหนี้)`);
+                }
+            }
+            touchDebtSince(log.user);
+            log.reversed = true;
+            addLog(log.user, `ยกเลิกรายการ: ${log.detail}`, `↩️ คืนกลับ`, 'undo', 0, 0, null);
+            saveData();
+            renderAll();
+            renderHistory();
+            alert("ยกเลิกรายการเรียบร้อยแล้ว คืนสต็อก/ปรับยอดหนี้ให้แล้ว");
+        }
+        // ===== จบระบบ PIN =====
+
+        function updatePayDebtInfo() {
+            let user = document.getElementById("payDebtUserSelect").value;
+            let totalAmt = (user && debts[user]) ? debts[user] : 0;
+            document.getElementById("payDebtTotal").innerText = totalAmt + " บาท";
+            document.getElementById("payAmountInput").value = totalAmt > 0 ? totalAmt : "";
+            updatePayDebtQR();
+        }
+
+        function updatePayDebtQR() {
+            let amt = parseFloat(document.getElementById("payAmountInput").value) || 0;
+            let qrArea = document.getElementById("payDebtQrArea");
+            if (promptpay && amt > 0) {
+                document.getElementById("payDebtQrImage").src = `https://promptpay.io/${promptpay}/${amt}.png`;
+                qrArea.style.display = "block";
+            } else {
+                qrArea.style.display = "none";
+            }
+        }
+
+        function clearSpecificUserDebt() {
+            let user = document.getElementById("payDebtUserSelect").value;
+            if (!user) { alert("กรุณาเลือกรายชื่อพนักงานก่อนครับ"); return; }
+            
+            let totalDebt = debts[user] || 0;
+            let payAmt = parseFloat(document.getElementById("payAmountInput").value) || 0;
+
+            if (totalDebt === 0) { alert(`คุณ ${user} ไม่มียอดค้างชำระครับ`); return; }
+            if (payAmt <= 0) { alert("กรุณาระบุจำนวนเงินที่ต้องการชำระครับ"); return; }
+            if (payAmt > totalDebt) { alert(`ระบุเงินเกินยอดหนี้ (ยอดหนี้ปัจจุบันคือ ${totalDebt} บาท)`); return; }
+
+            if (confirm(`ยืนยันการรับชำระเงินจำนวน ${payAmt} บาท ของคุณ ${user}?`)) {
+                debts[user] = totalDebt - payAmt;
+                touchDebtSince(user);
+                addLog(user, `ชำระหนี้ (คงเหลือ ฿${debts[user]})`, `-฿${payAmt}`, 'clear', -payAmt, 0, null);
+                saveData();
+                renderAll();
+                alert(`บันทึกชำระเงิน ${payAmt} บาท เรียบร้อยแล้ว!`);
+            }
+        }
+
+        // ===== ขั้นตอนซื้อของ: ตรวจสอบ -> (ถ้ามี PIN ส่วนตัว ต้องยืนยันก่อน) -> ทำรายการจริง =====
+        function setBuyButtonsDisabled(state) {
+            document.getElementById("btnCredit").disabled = state;
+            document.getElementById("btnCash").disabled = state;
+        }
+
+        function checkPurchase(type) {
+            let user = selectedUser;
+            if (!user || !users.includes(user)) {
+                alert("กรุณาเลือกชื่อพนักงานจากรายชื่อก่อนครับ (ถ้าไม่พบชื่อ ให้แจ้งผู้ดูแลเพิ่มผ่านเมนู ⚙️)");
+                return;
+            }
+            if (selectedProductIndex === null) { alert("กรุณาคลิกเลือกสินค้าก่อนครับ"); return; }
+
+            let qty = parseInt(document.getElementById("purchaseQty").value) || 1;
+            let p = products[selectedProductIndex];
+            if (p.stock < qty) { alert(`สินค้ามีไม่พอ! เหลือเพียง ${p.stock} ชิ้นเท่านั้น`); return; }
+
+            // กันกดซ้ำ: ปิดปุ่มทันทีที่ผ่านการตรวจสอบเบื้องต้น
+            setBuyButtonsDisabled(true);
+
+            if (userPins[user]) {
+                pinPendingAction = 'purchase';
+                pendingTxType = type;
+                openPinModal(`🔒 ยืนยันตัวตน: ${user}`, `กรุณาใส่ PIN ส่วนตัวของคุณเพื่อยืนยันการซื้อ`);
+            } else {
+                doTransaction(type);
+            }
+        }
+
+        function doTransaction(type) {
+            let user = selectedUser;
+            let p = products[selectedProductIndex];
+            let qty = parseInt(document.getElementById("purchaseQty").value) || 1;
+
+            if (!p || p.stock < qty) {
+                alert("สินค้าไม่พอ หรือถูกแก้ไขไปแล้ว กรุณาลองใหม่");
+                setBuyButtonsDisabled(false);
+                return;
+            }
+
+            let totalPrice = p.price * qty;
+
+            if (type === 'credit') {
+                p.stock -= qty;
+                debts[user] = (debts[user] || 0) + totalPrice;
+                touchDebtSince(user);
+                addLog(user, `เซ็นซื้อ: ${p.name} (${qty} ชิ้น)`, `+฿${totalPrice}`, 'credit', totalPrice, -qty, p.name);
+                alert(`📝 บันทึกสำเร็จ!\n${user} เซ็นซื้อ ${p.name} จำนวน ${qty} ชิ้น (รวม ฿${totalPrice})\nยอดติดหนี้รวม: ฿${debts[user]}`);
+                selectedProductIndex = null;
+                document.getElementById("purchaseQty").value = 1;
+                saveData();
+                renderAll();
+                setBuyButtonsDisabled(false);
+            } else {
+                if (!promptpay) {
+                    alert("ยังไม่ได้ตั้งค่าเบอร์ PromptPay ในหน้าหลังบ้าน ⚙️\nจะทำรายการเป็นจ่ายสดทันที");
+                    p.stock -= qty;
+                    addLog(user, `ซื้อจ่ายสด: ${p.name} (${qty} ชิ้น)`, `฿${totalPrice}`, 'cash', 0, -qty, p.name);
+                    alert(`💵 บันทึกซื้อสำเร็จ!\n${user} ซื้อ ${p.name} (${qty} ชิ้น) เรียบร้อย`);
+                    selectedProductIndex = null;
+                    document.getElementById("purchaseQty").value = 1;
+                    saveData();
+                    renderAll();
+                    setBuyButtonsDisabled(false);
+                } else {
+                    currentCashTx = { user, prodIndex: selectedProductIndex, qty, totalPrice, prodName: p.name };
+                    document.getElementById("scanBuyDetails").innerHTML = `คุณ <b>${user}</b><br>ซื้อ ${p.name} (${qty} ชิ้น)<br>ยอดชำระ: <b style="color:#4ade80; font-size:18px;">${totalPrice} บาท</b>`;
+                    document.getElementById("scanBuyQrImage").src = `https://promptpay.io/${promptpay}/${totalPrice}.png`;
+                    document.getElementById("scanBuyModal").style.display = "flex";
+                    // ปุ่มยังปิดอยู่จนกว่าจะกดยืนยันหรือยกเลิกใน modal (กันกดซื้อซ้ำระหว่างรอสแกนจ่าย)
+                }
+            }
+        }
+
+        function confirmCashPurchase() {
+            if (currentCashTx) {
+                let { user, prodIndex, qty, totalPrice, prodName } = currentCashTx;
+                products[prodIndex].stock -= qty;
+                addLog(user, `ซื้อสแกนจ่าย: ${prodName} (${qty} ชิ้น)`, `฿${totalPrice}`, 'cash', 0, -qty, prodName);
+                alert(`💵 สแกนจ่ายสำเร็จ!\n${user} ซื้อ ${prodName} (${qty} ชิ้น) เรียบร้อย`);
+                
+                currentCashTx = null;
+                selectedProductIndex = null;
+                document.getElementById("purchaseQty").value = 1;
+                closeScanBuyModal();
+                saveData();
+                renderAll();
+            }
+            setBuyButtonsDisabled(false);
+        }
+
+        function closeScanBuyModal() {
+            document.getElementById("scanBuyModal").style.display = "none";
+            setBuyButtonsDisabled(false);
+            currentCashTx = null;
+        }
+        // ===== จบขั้นตอนซื้อของ =====
+
+        function toggleAdmin(show) {
+            let panel = document.getElementById("adminPanel");
+            panel.style.display = show ? "flex" : "none";
+        }
+
+        function savePromptPay() {
+            promptpay = document.getElementById("promptpayNo").value.trim();
+            saveData();
+            updatePayDebtQR();
+            alert("บันทึกเบอร์ PromptPay เรียบร้อย!");
+        }
+
+        function addUser() {
+            let name = document.getElementById("newUserName").value.trim();
+            let pin = document.getElementById("newUserPin").value.trim();
+            if (name && !users.includes(name)) {
+                users.push(name);
+                debts[name] = 0;
+                if (pin) {
+                    if (!/^\d{4}$/.test(pin)) {
+                        alert("PIN ต้องเป็นตัวเลข 4 หลักเท่านั้น (จะเพิ่มชื่อให้ก่อน แต่ไม่ตั้ง PIN)");
+                    } else {
+                        userPins[name] = pin;
+                    }
+                }
+                document.getElementById("newUserName").value = "";
+                document.getElementById("newUserPin").value = "";
+                saveData();
+                renderAll();
+            }
+        }
+
+        function deleteUser(idx) {
+            let u = users[idx];
+            if (u === selectedUser) selectedUser = "";
+            delete debts[u];
+            delete userPins[u];
+            delete debtSince[u];
+            users.splice(idx, 1);
+            saveData();
+            renderAll();
+        }
+
+        function addProduct() {
+            let name = document.getElementById("newProdName").value.trim();
+            let price = parseInt(document.getElementById("newProdPrice").value);
+            let stock = parseInt(document.getElementById("newProdStock").value);
+
+            if (name && price >= 0 && stock >= 0) {
+                products.push({ name, price, stock });
+                document.getElementById("newProdName").value = "";
+                document.getElementById("newProdPrice").value = "";
+                document.getElementById("newProdStock").value = "";
+                saveData();
+                renderAll();
+            }
+        }
+
+        function deleteProduct(idx) {
+            products.splice(idx, 1);
+            selectedProductIndex = null;
+            saveData();
+            renderAll();
+        }
+
+        function restock() {
+            let idx = document.getElementById("restockProductSelect").value;
+            let qty = parseInt(document.getElementById("restockQty").value);
+            if (idx !== "" && qty > 0) {
+                products[idx].stock += qty;
+                document.getElementById("restockQty").value = "";
+                saveData();
+                renderAll();
+                alert(`เติมสต็อกสำเร็จ!`);
+            }
+        }
+
+        // ===== สรุปยอดรายเดือน =====
+        function openMonthlyModal() {
+            monthlyCursor = new Date();
+            document.getElementById("monthlyModal").style.display = "flex";
+            renderMonthly();
+        }
+
+        function closeMonthlyModal() {
+            document.getElementById("monthlyModal").style.display = "none";
+        }
+
+        function shiftMonth(delta) {
+            monthlyCursor.setMonth(monthlyCursor.getMonth() + delta);
+            renderMonthly();
+        }
+
+        function renderMonthly() {
+            let y = monthlyCursor.getFullYear();
+            let m = monthlyCursor.getMonth();
+            let thMonths = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+            document.getElementById("monthlyLabel").innerText = `${thMonths[m]} ${y + 543}`;
+
+            let totals = {}; // { user: { spend: n, paid: n } }
+            users.forEach(u => totals[u] = { spend: 0, paid: 0 });
+
+            historyLogs.forEach(log => {
+                if (!log.iso || log.reversed) return;
+                let d = new Date(log.iso);
+                if (d.getFullYear() !== y || d.getMonth() !== m) return;
+                if (!totals[log.user]) totals[log.user] = { spend: 0, paid: 0 };
+
+                if (log.type === 'credit') totals[log.user].spend += log.debtDelta;
+                else if (log.type === 'cash') {
+                    // ซื้อสด ไม่กระทบยอดหนี้ แต่ยังนับเป็นยอดใช้จ่ายรวม
+                    let amtNum = parseFloat(String(log.amount).replace(/[^\d.]/g, "")) || 0;
+                    totals[log.user].spend += amtNum;
+                } else if (log.type === 'clear') {
+                    totals[log.user].paid += Math.abs(log.debtDelta);
+                }
+            });
+
+            let html = "";
+            let grandSpend = 0, grandPaid = 0;
+            Object.keys(totals).forEach(u => {
+                let t = totals[u];
+                if (t.spend === 0 && t.paid === 0) return;
+                grandSpend += t.spend; grandPaid += t.paid;
+                html += `<tr><td>${u}</td><td style="text-align:right; color:#ef4444;">${t.spend}</td><td style="text-align:right; color:#4ade80;">${t.paid}</td></tr>`;
+            });
+            html += `<tr style="background:#0f172a; font-weight:bold;"><td>รวม</td><td style="text-align:right; color:#38bdf8;">${grandSpend}</td><td style="text-align:right; color:#38bdf8;">${grandPaid}</td></tr>`;
+
+            document.getElementById("monthlyTableBody").innerHTML = html || "<tr><td colspan='3' style='text-align:center;'>ไม่มีรายการในเดือนนี้</td></tr>";
+        }
+
+        function printMonthly() {
+            document.body.classList.add('print-monthly');
+            window.print();
+        }
+        window.addEventListener('afterprint', () => document.body.classList.remove('print-monthly'));
+        // ===== จบสรุปยอดรายเดือน =====
+
+        function exportData() {
+            let data = { users, products, debts, historyLogs, promptpay, userPins, debtSince };
+            let blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+            let a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `OfficePay_Backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+        }
+
+        function importData(event) {
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    let data = JSON.parse(e.target.result);
+                    users = data.users || [];
+                    products = data.products || [];
+                    debts = data.debts || {};
+                    historyLogs = data.historyLogs || [];
+                    promptpay = data.promptpay || "";
+                    userPins = data.userPins || {};
+                    debtSince = data.debtSince || {};
+                    saveData();
+                    renderAll();
+                    alert("Import ข้อมูลสำรองเรียบร้อยแล้ว!");
+                } catch(err) {
+                    alert("ไฟล์ข้อมูลไม่ถูกต้อง!");
+                }
+            };
+            reader.readAsText(event.target.files[0]);
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>
+
